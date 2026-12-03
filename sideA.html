@@ -17,9 +17,29 @@
 <button type="button"data-mode="cash">現金モード</button>
 </div>
 <div id="credit-only-area" style="display:none;">
+    <div class="credit-company-group">
+    <label for="credit-company">クレジット会社</label>
+    <input type="text" id="credit-company"list="card-companies"placeholder="例:楽天カード、三井住友など">
+    <datalist id="card-companies">
+        <option value="楽天カード">
+        <option value="三井住友カード">
+        <option value="JCBカード">
+        <option value="イオンカード">
+        <option value="エポスカード">
+        <option value="PayPayカード">
+        <option value="dカード">
+        <option value="au PAYカード">
+        </datalist>
+    </div>
+    <div class="credit-limit-group">                                    
     <label for="credit-limit">クレカ上限額(円)</label>
     <input type="number" id="credit-limit"placeholder="0">
 </div>
+<div class="allow-over-group">
+    <label for="allow-over">許容オーバー額(+円):</label>
+    <input type="number"id="allow-over"placeholder="500">
+    </div>
+</div>    
 <div class="genre-selector">
     <label for="genre">ジャンル</label>
     <select id="genre" name="genre">
@@ -27,7 +47,7 @@
         <option value="goods">グッズ</option>
         <option value="gacha">課金</option>
     </select>                
-    </div>
+</div>
 <div class="base-amount">
     <label for="main-cost">基本金額(円):</label>
     <input type="number" id="main-cost" placeholder="0">
@@ -78,6 +98,22 @@ const reserveInput =document.getElementById('reserve-cost');
 const creditOnlyArea = document.getElementById('credit-only-area');
 const creditLimitInput = document.getElementById('credit-limit');
 
+const allowOverInput=document.getElementById('allow-over');
+const cashBudgetInput=document.getElementById('cash-budget');
+const creditCompanyInput=document.getElementById('credit-company');
+creditLimitInput.value=localStorage.getItem('creditLimit')||'';
+allowOverInput.value=localStorage.getItem('allowOver')||'';
+cashBudgetInput.value=localStorage.getItem('cashBudget')||'';
+creditCompanyInput.value=localStorage.getItem('creditCompany')||'';
+creditLimitInput.addEventListener('input',()=>{
+    localStorage.setItem('creditLimit',creditLimitInput.value);
+});
+allowOverInput.addEventListener('input',()=>{
+    localStorage.setItem('allowOver',allowOverInput.value);
+});
+creditCompanyInput.addEventListener('input',()=>{
+    localStorage.setItem('creditCompany',creditCompanyInput.value);
+});
 modeButtons.forEach(button=>{
     button.addEventListener('click',()=>{
         modeButtons.forEach(btn=>btn.classList.remove('active'));
@@ -86,7 +122,7 @@ modeButtons.forEach(button=>{
     if (selectedMode ==='cash'){
         cashOnlyArea.style.display='block';
         creditOnlyArea.style.display='none';
-        creditLimitInput.value='';
+        updateCashRemaining();
     }else{
         creditOnlyArea.style.display='block';
         cashOnlyArea.style.display='none';
@@ -125,25 +161,34 @@ calculateBtn.addEventListener('click',() =>{
     monthlyTotalSpan.textContent=monthlyTotal.toLocaleString();
     resultMessage.textContent=`今回の合計：${currentTotal.toLocaleString()}円を累計に追加しました!`;
 const creditLimit = Number(creditLimitInput.value)||0;
+const allowOver=Number(allowOverInput.value)||0;
+const effectiveLimit=creditLimit+allowOver;
 resultMessage.style.color='black';
 resultMessage.style.fontWeight='normal';
-if(creditLimit>0&&monthlyTotal>creditLimit){
-    const overAmount=monthlyTotal-creditLimit;
-    resultMessage.style.fontWeight='bold';
-    if(overAmount<=3000){
-        resultMessage.style.color='#d97706';
-        resultMessage.textContent+=`⚠️[注意]上限を${overAmount.toLocaleString()}円オーバーしてます。`;        
-    }else if(overAmount<=10000){
-        resultMessage.style.color='#ea580c';
-        resultMessage.textContent +=`◆[警戒]上限を${overAmount.toLocaleString()}円オーバー！少し控えましょう。`;
-    }else if(overAmount<=30000){
-        resultMessage.style.color='#dc2626';
-        resultMessage.textContent+=`🚨[危険]上限を${overAmount.toLocaleString()}円オーバー！使いすぎの可能性がある。`;
-    }else{
-        resultMessage.style.color='#991b1b';
-        resultMessage.textContent+=`🧊[考え直し]上限を${overAmount.toLocaleString()}円オーバー！考え直しを推奨します。`;
+    if (creditOnlyArea.style.display !== 'none' && creditLimit > 0) {
+        if (monthlyTotal > effectiveLimit) {
+            const overAmount = monthlyTotal - effectiveLimit;
+            resultMessage.style.fontWeight = 'bold';
+            if (overAmount <= 3000) {
+                resultMessage.style.color = '#d97706';
+                resultMessage.textContent += `⚠️[注意]許容上限を${overAmount.toLocaleString()}円オーバーしてます。`;        
+            } else if (overAmount <= 10000) {
+                resultMessage.style.color = '#ea580c';
+                resultMessage.textContent += `◆[警戒]許容上限を${overAmount.toLocaleString()}円オーバー！少し控えましょう。`;
+            } else if (overAmount <= 30000) {
+                resultMessage.style.color = '#dc2626';
+                resultMessage.textContent += `🚨[危険]許容上限を${overAmount.toLocaleString()}円オーバー！使いすぎの可能性がある。`;
+            } else {
+                resultMessage.style.color = '#991b1b';
+                resultMessage.textContent += `🧊[考え直し]許容上限を${overAmount.toLocaleString()}円オーバー！考え直しを推奨します。`;
+            }
+        } else if (monthlyTotal > creditLimit) {
+            const currentOver = monthlyTotal - creditLimit;
+            resultMessage.style.color = '#10b981';
+            resultMessage.style.fontWeight = 'bold';
+            resultMessage.textContent += `✅上限を${currentOver.toLocaleString()}円超えましたが、許容範囲内（＋${allowOver.toLocaleString()}円まで）です。`;
+        }
     }
-}
 });
 resetTotalBtn.addEventListener('click',()=>{
     if(confirm('今月の累計使用額を0円にしますか？')){
@@ -161,10 +206,10 @@ function updateClock(){
     }
     updateClock();
     setInterval(updateClock,1000);
-    const cashBudgetInput=document.getElementById('cash-budget');
     const cashRemainingSpan=document.getElementById('cash-remaining');
     function updateCashRemaining(){
         const budget=Number(cashBudgetInput.value)||0;
+        localStorage.setItem('cashBudget',cashBudgetInput.value);
         const remaining=budget-monthlyTotal;
         cashRemainingSpan.textContent=remaining.toLocaleString();
         if(remaining<0){
@@ -178,6 +223,7 @@ function updateClock(){
     cashBudgetInput.addEventListener('input',updateCashRemaining);
     calculateBtn.addEventListener('click',updateCashRemaining);
     resetTotalBtn.addEventListener('click',updateCashRemaining);
+    updateCashRemaining();
 </script>         
 </body>
 </html>
